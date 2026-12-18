@@ -12,6 +12,7 @@ const defaultProducts = [
 ];
 
 let products = JSON.parse(localStorage.getItem("weyooProducts") || "null") || defaultProducts;
+products = products.map(product => ({ available: true, ...product }));
 const categories = ["Mashhur", "Lavash", "Burger", "Garnir", "Ichimliklar", "Shirinlik"];
 const cart = new Map();
 let activeCategory = "Mashhur";
@@ -26,6 +27,13 @@ let discountPercent = Number(localStorage.getItem("weyooDiscount") || 0);
 let adminPin = localStorage.getItem("weyooAdminPin") || "2345";
 let cardDetails = JSON.parse(localStorage.getItem("weyooCard") || "null") || { number: "", owner: "@meboburr" };
 let customerLocation = JSON.parse(localStorage.getItem("weyooCustomerLocation") || "null");
+let shopStatus = localStorage.getItem("weyooShopStatus") || "open";
+let openTime = localStorage.getItem("weyooOpenTime") || "09:00";
+let closeTime = localStorage.getItem("weyooCloseTime") || "23:00";
+let autoCourier = localStorage.getItem("weyooAutoCourier") === "on";
+let themeColor = localStorage.getItem("weyooThemeColor") || "#1f9d55";
+let brandImage = localStorage.getItem("weyooBrandImage") || "";
+let admins = JSON.parse(localStorage.getItem("weyooAdmins") || "[]");
 
 const tg = window.Telegram?.WebApp;
 if (tg) {
@@ -76,7 +84,9 @@ function renderProducts() {
         <p>${product.description}</p>
         <div class="product-bottom">
           <span class="product-price">${formatPrice(product.price)}</span>
-          <button type="button" class="add-button" data-add="${product.id}" aria-label="${product.name} qo'shish">+</button>
+          ${product.available === false
+            ? `<button type="button" class="add-button sold-button" disabled>—</button>`
+            : `<button type="button" class="add-button" data-add="${product.id}" aria-label="${product.name} qo'shish">+</button>`}
         </div>
       </div>
     </article>
@@ -170,6 +180,14 @@ function showToast(message) {
 
 function submitOrder() {
   if (!cart.size) return;
+  const now = new Date();
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const [openH, openM] = openTime.split(":").map(Number);
+  const [closeH, closeM] = closeTime.split(":").map(Number);
+  if (shopStatus !== "open" || minutes < openH * 60 + openM || minutes > closeH * 60 + closeM) {
+    showToast("Do'kon hozir yopiq");
+    return;
+  }
   const customer = JSON.parse(localStorage.getItem("weyooCustomer") || "null");
   if (!customer) {
     openAuth();
@@ -216,7 +234,8 @@ function submitOrder() {
     items,
     total,
     status: "Yangi",
-    courier: ""
+    courier: autoCourier && couriers.length ? couriers[0] : "",
+    courierAcceptance: "waiting"
   };
   orders.unshift(order);
   localStorage.setItem("weyooOrders", JSON.stringify(orders));
@@ -288,11 +307,17 @@ function renderCouriers() {
 
 function renderOrders() {
   const container = document.getElementById("orderList");
-  if (!orders.length) {
+  const query = (document.getElementById("orderSearchInput")?.value || "").trim().toLowerCase();
+  const filtered = orders.filter(order =>
+    !query || String(order.id).includes(query) ||
+    order.customer.name.toLowerCase().includes(query) ||
+    order.customer.phone.includes(query)
+  );
+  if (!filtered.length) {
     container.innerHTML = `<div class="empty-cart">Buyurtmalar yo'q</div>`;
     return;
   }
-  container.innerHTML = orders.map(order => {
+  container.innerHTML = filtered.map(order => {
     const elapsedMinutes = Math.max(0, Math.floor(((order.createdAt || order.id) ? Date.now() - (order.createdAt || order.id) : 0) / 60000));
     const locationText = order.location
       ? `Lokatsiya: ${order.location.latitude.toFixed(5)}, ${order.location.longitude.toFixed(5)}`
@@ -317,7 +342,12 @@ function renderOrders() {
           <button type="button" data-complete-order="${order.id}">Ega berib bo'lish</button>
         </div>
       `}
-      ${activeRole === "courier" ? `<button type="button" class="complete-button" style="height:38px" data-complete-order="${order.id}">Yetkazildi</button>` : ""}
+      ${activeRole === "courier" ? `
+        <div class="order-actions">
+          <button type="button" data-accept-order="${order.id}">Zakazni olaman</button>
+          <button type="button" data-complete-order="${order.id}">Yetkazildi</button>
+        </div>
+      ` : ""}
     </div>`;
   }).join("");
 }
@@ -436,12 +466,16 @@ document.getElementById("adminLoginButton").addEventListener("click", () => {
   document.querySelector(".product-form").hidden = activeRole === "courier";
   document.querySelector(".admin-products").hidden = activeRole === "courier";
   document.getElementById("ownerSettings").hidden = activeRole !== "owner";
+  document.getElementById("adminForm").hidden = activeRole !== "owner";
   const roleLabel = activeRole === "owner" ? "Ega" : activeRole === "admin" ? "Admin" : "Kuryer";
   document.querySelector(".admin-header small").textContent = `Weyoo · ${roleLabel}`;
   renderAdminProducts();
   renderCouriers();
+  renderAdmins();
   renderOrders();
 });
+
+document.getElementById("orderSearchInput").addEventListener("input", renderOrders);
 
 document.getElementById("addCourier").addEventListener("click", () => {
   if (!["owner", "admin"].includes(activeRole)) return;
@@ -455,6 +489,36 @@ document.getElementById("addCourier").addEventListener("click", () => {
   renderCouriers();
   renderOrders();
   showToast(`${username} kuryer qo'shildi`);
+});
+
+document.getElementById("addAdmin").addEventListener("click", () => {
+  if (activeRole !== "owner") return;
+  let username = document.getElementById("adminUsername").value.trim();
+  if (!username) return;
+  if (!username.startsWith("@")) username = "@" + username;
+  if (!admins.includes(username)) admins.push(username);
+  localStorage.setItem("weyooAdmins", JSON.stringify(admins));
+  document.getElementById("adminUsername").value = "";
+  renderAdmins();
+  showToast(`${username} administrator qo'shildi`);
+});
+
+function renderAdmins() {
+  document.getElementById("adminList").innerHTML = admins.map(username => `
+    <div class="courier-row">
+      <span class="role-badge admin">Admin</span>
+      <strong>${username}</strong>
+      <button type="button" data-remove-admin="${username}">×</button>
+    </div>
+  `).join("");
+}
+
+document.getElementById("adminList").addEventListener("click", event => {
+  const button = event.target.closest("[data-remove-admin]");
+  if (!button) return;
+  admins = admins.filter(username => username !== button.dataset.removeAdmin);
+  localStorage.setItem("weyooAdmins", JSON.stringify(admins));
+  renderAdmins();
 });
 
 document.getElementById("courierList").addEventListener("click", event => {
@@ -479,13 +543,25 @@ document.getElementById("orderList").addEventListener("change", event => {
 
 document.getElementById("orderList").addEventListener("click", event => {
   const button = event.target.closest("[data-complete-order]");
-  if (!button) return;
-  const order = orders.find(item => item.id === Number(button.dataset.completeOrder));
-  if (!order) return;
-  order.status = "Berib bo'lindi";
-  localStorage.setItem("weyooOrders", JSON.stringify(orders));
-  renderOrders();
-  showToast(`#${String(order.id).slice(-5)} buyurtma yakunlandi`);
+  const accept = event.target.closest("[data-accept-order]");
+  if (accept) {
+    const order = orders.find(item => item.id === Number(accept.dataset.acceptOrder));
+    if (order) {
+      order.courierAcceptance = "accepted";
+      order.status = "Kuryer zakazni oldi";
+      localStorage.setItem("weyooOrders", JSON.stringify(orders));
+      renderOrders();
+      showToast(`#${String(order.id).slice(-5)} zakaz qabul qilindi`);
+    }
+  }
+  if (button) {
+    const order = orders.find(item => item.id === Number(button.dataset.completeOrder));
+    if (!order) return;
+    order.status = "Berib bo'lindi";
+    localStorage.setItem("weyooOrders", JSON.stringify(orders));
+    renderOrders();
+    showToast(`#${String(order.id).slice(-5)} buyurtma yakunlandi`);
+  }
 });
 
 document.getElementById("telegramPaymentSetting").addEventListener("change", event => {
@@ -526,6 +602,9 @@ function renderAdminProducts() {
         <strong>${product.name}</strong>
         <span>${formatPrice(product.price)}</span>
       </div>
+      <button type="button" class="${product.available === false ? "availability-off" : "availability-on"}" data-toggle-product="${product.id}">
+        ${product.available === false ? "Mavjud emas" : "Bor"}
+      </button>
       <button type="button" data-delete-product="${product.id}" aria-label="O'chirish">×</button>
     </div>
   `).join("");
@@ -553,6 +632,28 @@ document.getElementById("saveOwnerSettings").addEventListener("click", () => {
   localStorage.setItem("weyooCard", JSON.stringify(cardDetails));
   syncPaymentOptions();
   updateCart();
+  openTime = document.getElementById("openTimeInput").value;
+  closeTime = document.getElementById("closeTimeInput").value;
+  shopStatus = document.getElementById("shopStatusInput").value;
+  themeColor = document.getElementById("themeColorInput").value;
+  autoCourier = document.getElementById("autoCourierInput").value === "on";
+  localStorage.setItem("weyooOpenTime", openTime);
+  localStorage.setItem("weyooCloseTime", closeTime);
+  localStorage.setItem("weyooShopStatus", shopStatus);
+  localStorage.setItem("weyooThemeColor", themeColor);
+  localStorage.setItem("weyooAutoCourier", autoCourier ? "on" : "off");
+  document.documentElement.style.setProperty("--green", themeColor);
+  const brandInput = document.getElementById("brandImageInput");
+  if (brandInput.files.length) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      brandImage = reader.result;
+      localStorage.setItem("weyooBrandImage", brandImage);
+      document.querySelector(".hero-food").innerHTML = `<img src="${brandImage}" alt="Weyoo">`;
+    };
+    reader.readAsDataURL(brandInput.files[0]);
+  }
+  updateShopStatus();
   showToast("Ega sozlamalari saqlandi");
 });
 
@@ -567,7 +668,8 @@ document.getElementById("productForm").addEventListener("submit", async event =>
     price: Number(document.getElementById("newProductPrice").value),
     emoji: document.getElementById("newProductEmoji").value.trim() || "🍽",
     description: document.getElementById("newProductDescription").value.trim() || "Yangi mahsulot",
-    images
+    images,
+    available: true
   };
   products.push(product);
   localStorage.setItem("weyooProducts", JSON.stringify(products));
@@ -582,12 +684,24 @@ document.getElementById("productForm").addEventListener("submit", async event =>
 
 document.getElementById("adminProductList").addEventListener("click", event => {
   const button = event.target.closest("[data-delete-product]");
-  if (!button) return;
-  products = products.filter(product => product.id !== Number(button.dataset.deleteProduct));
-  localStorage.setItem("weyooProducts", JSON.stringify(products));
-  renderProducts();
-  renderAdminProducts();
-  showToast("Mahsulot o'chirildi");
+  const toggle = event.target.closest("[data-toggle-product]");
+  if (toggle) {
+    const product = products.find(item => item.id === Number(toggle.dataset.toggleProduct));
+    if (product) {
+      product.available = product.available === false;
+      localStorage.setItem("weyooProducts", JSON.stringify(products));
+      renderProducts();
+      renderAdminProducts();
+      showToast(product.available ? "Mahsulot qayta yoqildi" : "Mahsulot yopildi");
+    }
+  }
+  if (button) {
+    products = products.filter(product => product.id !== Number(button.dataset.deleteProduct));
+    localStorage.setItem("weyooProducts", JSON.stringify(products));
+    renderProducts();
+    renderAdminProducts();
+    showToast("Mahsulot o'chirildi");
+  }
 });
 
 categoryList.addEventListener("click", event => {
@@ -622,7 +736,12 @@ document.querySelectorAll(".bottom-nav button").forEach(button => {
   button.addEventListener("click", () => {
     document.querySelectorAll(".bottom-nav button").forEach(item => item.classList.remove("active"));
     button.classList.add("active");
-    if (button.dataset.tab !== "home") showToast("Bu bo'lim tez orada qo'shiladi");
+    if (button.dataset.tab === "cart") openCart();
+    if (button.dataset.tab === "orders") {
+      closeCart();
+      const customerOrders = orders.filter(order => order.customer?.phone);
+      showToast(customerOrders.length ? `${customerOrders.length} ta buyurtma topildi` : "Buyurtmalar yo'q");
+    }
   });
 });
 
@@ -634,6 +753,27 @@ if (tg) {
 populateReadyTimes();
 syncDeliveryOptions();
 syncPaymentOptions();
+document.documentElement.style.setProperty("--green", themeColor);
+document.getElementById("openTimeInput").value = openTime;
+document.getElementById("closeTimeInput").value = closeTime;
+document.getElementById("shopStatusInput").value = shopStatus;
+document.getElementById("themeColorInput").value = themeColor;
+document.getElementById("autoCourierInput").value = autoCourier ? "on" : "off";
+if (brandImage) document.querySelector(".hero-food").innerHTML = `<img src="${brandImage}" alt="Weyoo">`;
+function updateShopStatus() {
+  const status = document.getElementById("shopStatus");
+  const now = new Date();
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const [openH, openM] = openTime.split(":").map(Number);
+  const [closeH, closeM] = closeTime.split(":").map(Number);
+  const withinHours = minutes >= openH * 60 + openM && minutes <= closeH * 60 + closeM;
+  const isOpen = shopStatus === "open" && withinHours;
+  status.hidden = false;
+  status.className = `shop-status ${isOpen ? "open" : "closed"}`;
+  status.textContent = isOpen ? `Hozir ochiq · ${openTime}–${closeTime}` : `Hozir yopiq · Ish vaqti ${openTime}–${closeTime}`;
+  document.getElementById("orderButton").disabled = cart.size === 0 || !isOpen;
+}
+updateShopStatus();
 document.getElementById("addressLabel").textContent = "Sirdaryo, Xovos";
 document.getElementById("deliveryAddress").value = "Sirdaryo, Xovos";
 document.getElementById("locationStatus").textContent = "Sirdaryo, Xovos tumani";

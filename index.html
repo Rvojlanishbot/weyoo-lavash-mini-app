@@ -31,6 +31,7 @@
       <span aria-hidden="true">⌕</span>
       <input id="searchInput" type="search" placeholder="Mahsulotni qidirish" autocomplete="off">
     </div>
+    <div class="shop-status" id="shopStatus" hidden></div>
     <section class="hero">
       <div class="hero-copy">
         <p>Issiq &amp; mazali</p>
@@ -67,9 +68,9 @@
       <span class="nav-icon">⌂</span>
       <span>Bosh sahifa</span>
     </button>
-    <button type="button" data-tab="search">
-      <span class="nav-icon">⌕</span>
-      <span>Qidiruv</span>
+    <button type="button" data-tab="cart">
+      <span class="nav-icon">⊡</span>
+      <span>Savat</span>
     </button>
     <button type="button" data-tab="orders">
       <span class="nav-icon">☷</span>
@@ -172,6 +173,38 @@
       </label>
       <section class="settings-section" id="ownerSettings">
         <h3>Ega sozlamalari</h3>
+        <div class="form-grid">
+          <label class="checkout-field">
+            <span>Ish boshlanishi</span>
+            <input id="openTimeInput" type="time" value="09:00">
+          </label>
+          <label class="checkout-field">
+            <span>Ish tugashi</span>
+            <input id="closeTimeInput" type="time" value="23:00">
+          </label>
+        </div>
+        <label class="checkout-field">
+          <span>Do'kon holati</span>
+          <select id="shopStatusInput">
+            <option value="open">Ochiq</option>
+            <option value="closed">Yopiq</option>
+          </select>
+        </label>
+        <label class="checkout-field">
+          <span>Bosh rang</span>
+          <input id="themeColorInput" type="color" value="#1f9d55">
+        </label>
+        <label class="checkout-field">
+          <span>Bosh rasm (logo/banner)</span>
+          <input id="brandImageInput" type="file" accept="image/*">
+        </label>
+        <label class="checkout-field">
+          <span>Avtomatik kuryer biriktirish</span>
+          <select id="autoCourierInput">
+            <option value="off">Yoqilmagan</option>
+            <option value="on">Yoqilgan</option>
+          </select>
+        </label>
         <label class="checkout-field">
           <span>Yetkazib berish narxi</span>
           <input id="deliveryFeeInput" type="number" min="0" step="1000" value="0">
@@ -205,6 +238,12 @@
           <button type="button" id="addCourier">Qo'shish</button>
         </div>
         <div id="courierList"></div>
+        <div class="courier-form" id="adminForm">
+          <input id="adminUsername" type="text" placeholder="@administrator">
+          <button type="button" id="addAdmin">Admin qo'shish</button>
+        </div>
+        <div id="adminList"></div>
+        <input id="orderSearchInput" class="order-search" type="search" placeholder="Buyurtma raqami yoki ismni qidirish">
         <div id="orderList" class="order-list"></div>
       </section>
       <form id="productForm" class="product-form">
@@ -253,6 +292,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="script.js?v=2"></script>
+  <script src="script.js?v=4"></script>
 </body>
 </html>
