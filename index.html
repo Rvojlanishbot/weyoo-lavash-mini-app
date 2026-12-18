@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Weyoo Lavash</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <button class="location" type="button" aria-label="Yetkazib berish manzili">
+        <span class="location-pin" aria-hidden="true"></span>
+        <span>
+          <small>Yetkazib berish</small>
+          <strong id="addressLabel">Toshkent</strong>
+        </span>
+        <span class="chevron">⌄</span>
+      </button>
+    </div>
+    <button class="profile" type="button" aria-label="Profil">
+      <span class="profile-avatar">W</span>
+    </button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p>Issiq &amp; mazali</p>
+        <h1>Weyoo<br>Lavash</h1>
+      </div>
+      <div class="hero-food" aria-label="Lavash">
+        <img src="lavash.svg" alt="Mazali Weyoo lavash">
+      </div>
+    </section>
+
+    <nav class="categories" id="categories" aria-label="Menyu bo'limlari"></nav>
+
+    <section class="products-section">
+      <div class="section-heading">
+        <h2 id="sectionTitle">Mashhur</h2>
+        <button type="button" id="sortButton">Barchasi <span>›</span></button>
+      </div>
+      <div class="products" id="products"></div>
+    </section>
+  </main>
+
+  <button class="admin-fab" id="openAdmin" type="button" aria-label="Admin panel">⚙</button>
+
+  <div class="cart-bar" id="cartBar" hidden>
+    <button type="button" class="cart-main" id="openCart">
+      <span class="cart-count" id="cartCount">0</span>
+      <span>Savatni ko'rish</span>
+      <strong id="cartTotal">0 so'm</strong>
+    </button>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Asosiy menyu">
+    <button class="active" type="button" data-tab="home">
+      <span class="nav-icon">⌂</span>
+      <span>Bosh sahifa</span>
+    </button>
+    <button type="button" data-tab="search">
+      <span class="nav-icon">⌕</span>
+      <span>Qidiruv</span>
+    </button>
+    <button type="button" data-tab="orders">
+      <span class="nav-icon">☷</span>
+      <span>Buyurtmalar</span>
+    </button>
+  </nav>
+
+  <div class="sheet-backdrop" id="sheetBackdrop" hidden></div>
+  <aside class="cart-sheet" id="cartSheet" aria-hidden="true">
+    <div class="sheet-grip"></div>
+    <div class="sheet-header">
+      <h2>Savat</h2>
+      <button type="button" id="closeCart" aria-label="Yopish">×</button>
+    </div>
+    <div class="cart-items" id="cartItems"></div>
+    <div class="checkout">
+      <div class="delivery-options">
+        <button type="button" class="delivery-option active" data-delivery="delivery">Yetkazib berish</button>
+        <button type="button" class="delivery-option" data-delivery="pickup">O'zim olaman</button>
+      </div>
+      <label class="checkout-field" id="addressField">
+        <span>Yetkazib berish manzili</span>
+        <input id="deliveryAddress" type="text" placeholder="Manzilni kiriting">
+      </label>
+      <label class="checkout-field">
+        <span>Tayyor bo'lish vaqti</span>
+        <select id="readyTime">
+          <option value="">Iltimos, vaqtni tanlang</option>
+        </select>
+      </label>
+      <div class="payment-options">
+        <span>To'lov usuli</span>
+        <button type="button" class="payment-option active" data-payment="telegram">Telegram orqali to'lash</button>
+        <button type="button" class="payment-option" data-payment="cash">Naqd / qabul qilishda</button>
+      </div>
+      <div class="checkout-row">
+        <span>Jami</span>
+        <strong id="checkoutTotal">0 so'm</strong>
+      </div>
+      <button type="button" class="order-button" id="orderButton">Buyurtma berish</button>
+    </div>
+  </aside>
+
+  <div class="modal-backdrop" id="modalBackdrop" hidden></div>
+  <section class="auth-modal" id="authModal" aria-hidden="true">
+    <div class="sheet-grip"></div>
+    <h2>Xush kelibsiz!</h2>
+    <p>Buyurtma berish uchun ismingiz va telefon raqamingizni kiriting.</p>
+    <label class="checkout-field">
+      <span>Ismingiz</span>
+      <input id="customerName" type="text" autocomplete="name" placeholder="Masalan: Aziz">
+    </label>
+    <label class="checkout-field">
+      <span>Telefon raqam</span>
+      <input id="customerPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67">
+    </label>
+    <button type="button" class="order-button" id="saveCustomer">Ro'yxatdan o'tish</button>
+  </section>
+
+  <aside class="admin-panel" id="adminPanel" aria-hidden="true">
+    <div class="admin-header">
+      <div>
+        <small>Weyoo</small>
+        <h2>Admin panel</h2>
+      </div>
+      <button type="button" id="closeAdmin" aria-label="Yopish">×</button>
+    </div>
+    <div id="adminLogin">
+      <label class="checkout-field">
+        <span>Admin PIN kodi</span>
+        <input id="adminPin" type="password" inputmode="numeric" placeholder="PIN">
+      </label>
+      <button type="button" class="order-button" id="adminLoginButton">Kirish</button>
+    </div>
+    <div id="adminContent" hidden>
+      <label class="checkout-field">
+        <span>Telegram ichidagi to'lov</span>
+        <select id="telegramPaymentSetting">
+          <option value="off">Yopiq</option>
+          <option value="on">Faollashtirish</option>
+        </select>
+      </label>
+      <section class="team-section">
+        <h3>Jamoa va buyurtmalar</h3>
+        <div class="owner-card">
+          <span class="role-badge owner">Ega</span>
+          <strong>@meboburr</strong>
+        </div>
+        <div class="courier-form">
+          <input id="courierUsername" type="text" placeholder="@kuryer_nomi">
+          <button type="button" id="addCourier">Qo'shish</button>
+        </div>
+        <div id="courierList"></div>
+        <div id="orderList" class="order-list"></div>
+      </section>
+      <form id="productForm" class="product-form">
+        <label class="checkout-field">
+          <span>Mahsulot nomi</span>
+          <input id="newProductName" type="text" required placeholder="Masalan: Sirli Lavash">
+        </label>
+        <label class="checkout-field">
+          <span>Kategoriya</span>
+          <select id="newProductCategory">
+            <option>Lavash</option>
+            <option>Burger</option>
+            <option>Garnir</option>
+            <option>Ichimliklar</option>
+            <option>Shirinlik</option>
+          </select>
+        </label>
+        <div class="form-grid">
+          <label class="checkout-field">
+            <span>Narx</span>
+            <input id="newProductPrice" type="number" min="1000" step="500" required placeholder="32000">
+          </label>
+          <label class="checkout-field">
+            <span>Emoji</span>
+            <input id="newProductEmoji" type="text" maxlength="4" value="🌯">
+          </label>
+        </div>
+        <label class="checkout-field">
+          <span>Rasm yoki fotogalereya</span>
+          <input id="newProductImage" type="file" accept="image/*" multiple>
+        </label>
+        <div class="image-preview" id="imagePreview"></div>
+        <label class="checkout-field">
+          <span>Tavsif</span>
+          <input id="newProductDescription" type="text" placeholder="Mahsulot haqida qisqacha">
+        </label>
+        <button type="submit" class="order-button">Mahsulot qo'shish</button>
+      </form>
+      <div class="admin-products">
+        <h3>Mahsulotlar</h3>
+        <div id="adminProductList"></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
