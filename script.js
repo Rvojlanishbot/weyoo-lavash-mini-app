@@ -21,11 +21,21 @@ let telegramPaymentEnabled = localStorage.getItem("weyooTelegramPayment") === "o
 const ownerUsername = "@meboburr";
 let couriers = JSON.parse(localStorage.getItem("weyooCouriers") || "[]");
 let orders = JSON.parse(localStorage.getItem("weyooOrders") || "[]");
+let deliveryFee = Number(localStorage.getItem("weyooDeliveryFee") || 0);
+let discountPercent = Number(localStorage.getItem("weyooDiscount") || 0);
+let adminPin = localStorage.getItem("weyooAdminPin") || "2345";
+let cardDetails = JSON.parse(localStorage.getItem("weyooCard") || "null") || { number: "", owner: "@meboburr" };
+let customerLocation = JSON.parse(localStorage.getItem("weyooCustomerLocation") || "null");
 
 const tg = window.Telegram?.WebApp;
 if (tg) {
   tg.ready();
   tg.expand();
+  const telegramUser = tg.initDataUnsafe?.user;
+  if (telegramUser) {
+    const nameField = document.getElementById("customerName");
+    if (nameField) nameField.value = [telegramUser.first_name, telegramUser.last_name].filter(Boolean).join(" ");
+  }
   tg.setHeaderColor("#ffffff");
   tg.setBackgroundColor("#f7f5ed");
   if (tg.themeParams?.button_color) {
@@ -76,10 +86,16 @@ function renderProducts() {
 function updateCart() {
   const items = [...cart.values()];
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const delivery = deliveryMode === "delivery" ? deliveryFee : 0;
+  const discount = Math.round(subtotal * discountPercent / 100);
+  const total = Math.max(0, subtotal + delivery - discount);
   document.getElementById("cartCount").textContent = count;
   document.getElementById("cartTotal").textContent = formatPrice(total);
   document.getElementById("checkoutTotal").textContent = formatPrice(total);
+  document.getElementById("deliveryPriceLabel").textContent = formatPrice(delivery);
+  document.getElementById("discountRow").hidden = discount === 0;
+  document.getElementById("discountLabel").textContent = "-" + formatPrice(discount);
   document.getElementById("cartBar").hidden = count === 0;
   document.getElementById("orderButton").disabled = count === 0;
   renderCartItems();
@@ -187,9 +203,14 @@ function submitOrder() {
   const order = {
     type: "weyoo_order",
     id: Date.now(),
+    createdAt: Date.now(),
     customer,
     deliveryMode,
     address: deliveryMode === "delivery" ? address : "O'zi olib ketadi",
+    location: customerLocation,
+    deliveryFee,
+    discountPercent,
+    discountAmount: Math.round(items.reduce((sum, item) => sum + item.price * item.quantity, 0) * discountPercent / 100),
     readyTime,
     paymentMode,
     items,
@@ -248,6 +269,9 @@ function syncPaymentOptions() {
   const telegramOption = document.querySelector('[data-payment="telegram"]');
   telegramOption.disabled = !telegramPaymentEnabled;
   telegramOption.textContent = telegramPaymentEnabled ? "Telegram orqali to'lash" : "Telegram to'lovi yopiq";
+  document.getElementById("cardPayment").hidden = paymentMode !== "card";
+  document.getElementById("cardNumber").textContent = cardDetails.number || "Ega karta raqamini qo'shmadi";
+  document.getElementById("cardBank").textContent = cardDetails.owner || "@meboburr";
 }
 
 let activeRole = "";
@@ -268,15 +292,21 @@ function renderOrders() {
     container.innerHTML = `<div class="empty-cart">Buyurtmalar yo'q</div>`;
     return;
   }
-  container.innerHTML = orders.map(order => `
+  container.innerHTML = orders.map(order => {
+    const elapsedMinutes = Math.max(0, Math.floor(((order.createdAt || order.id) ? Date.now() - (order.createdAt || order.id) : 0) / 60000));
+    const locationText = order.location
+      ? `Lokatsiya: ${order.location.latitude.toFixed(5)}, ${order.location.longitude.toFixed(5)}`
+      : "Lokatsiya yo'q";
+    return `
     <div class="order-row">
       <div class="order-row-head">
         <strong>#${String(order.id).slice(-5)}</strong>
-        <span>${order.status}</span>
+        <span>${order.status} · ${elapsedMinutes} daqiqa oldin</span>
       </div>
       <div style="width:100%;font-size:11px;color:#7a817d">
         ${order.customer.name} · ${order.customer.phone}<br>
-        ${order.address} · ${order.readyTime}
+        ${order.address} · ${order.readyTime}<br>
+        ${locationText} · ${formatPrice(order.total)}
       </div>
       ${activeRole === "courier" ? "" : `
         <div class="order-actions">
@@ -288,14 +318,15 @@ function renderOrders() {
         </div>
       `}
       ${activeRole === "courier" ? `<button type="button" class="complete-button" style="height:38px" data-complete-order="${order.id}">Yetkazildi</button>` : ""}
-    </div>
-  `).join("");
+    </div>`;
+  }).join("");
 }
 
 document.querySelectorAll("[data-delivery]").forEach(button => {
   button.addEventListener("click", () => {
     deliveryMode = button.dataset.delivery;
     syncDeliveryOptions();
+    updateCart();
   });
 });
 
@@ -304,6 +335,67 @@ document.querySelectorAll("[data-payment]").forEach(button => {
     if (button.dataset.payment === "telegram" && !telegramPaymentEnabled) return;
     paymentMode = button.dataset.payment;
     syncPaymentOptions();
+  });
+
+  document.getElementById("searchInput").addEventListener("input", event => {
+    const query = event.target.value.trim().toLowerCase();
+    if (!query) {
+      renderProducts();
+      return;
+    }
+    sectionTitle.textContent = "Qidiruv";
+    productList.innerHTML = products.filter(product =>
+      `${product.name} ${product.description} ${product.category}`.toLowerCase().includes(query)
+    ).map(product => `
+      <article class="product-card">
+        <div class="product-image">${product.images?.length ? `<img src="${product.images[0]}" alt="${product.name}">` : product.emoji}</div>
+        <div class="product-info">
+          <h3>${product.name}</h3><p>${product.description}</p>
+          <div class="product-bottom"><span class="product-price">${formatPrice(product.price)}</span>
+            <button type="button" class="add-button" data-add="${product.id}">+</button>
+          </div>
+        </div>
+      </article>
+    `).join("") || `<div class="empty-cart" style="grid-column:1/-1">Hech narsa topilmadi</div>`;
+  });
+
+  function requestLocation(statusElement) {
+    if (!navigator.geolocation) {
+      statusElement.textContent = "Lokatsiya qo'llab-quvvatlanmaydi";
+      return;
+    }
+    statusElement.textContent = "Lokatsiya olinmoqda...";
+    navigator.geolocation.getCurrentPosition(position => {
+      customerLocation = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: position.coords.accuracy
+      };
+      localStorage.setItem("weyooCustomerLocation", JSON.stringify(customerLocation));
+      statusElement.textContent = "Lokatsiya olindi: " + position.coords.latitude.toFixed(5) + ", " + position.coords.longitude.toFixed(5);
+    }, () => {
+      statusElement.textContent = "Lokatsiyani yuborish uchun ruxsat bering";
+    }, { enableHighAccuracy: true, timeout: 10000 });
+  }
+
+  document.getElementById("getLocation").addEventListener("click", () =>
+    requestLocation(document.getElementById("locationStatus"))
+  );
+  document.getElementById("authLocation").addEventListener("click", () =>
+    requestLocation(document.getElementById("authLocationStatus"))
+  );
+
+  document.getElementById("copyCard").addEventListener("click", async () => {
+    if (!cardDetails.number) {
+      showToast("Karta raqami qo'shilmagan");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(cardDetails.number);
+      showToast("Karta raqami nusxalandi");
+    } catch {
+      showToast(cardDetails.number);
+    }
   });
 });
 
@@ -314,7 +406,7 @@ document.getElementById("saveCustomer").addEventListener("click", () => {
     showToast("Ism va telefon raqamini kiriting");
     return;
   }
-  localStorage.setItem("weyooCustomer", JSON.stringify({ name, phone }));
+  localStorage.setItem("weyooCustomer", JSON.stringify({ name, phone, location: customerLocation }));
   closeAuth();
   submitOrder();
 });
@@ -331,7 +423,7 @@ document.getElementById("closeAdmin").addEventListener("click", () => {
 
 document.getElementById("adminLoginButton").addEventListener("click", () => {
   const pin = document.getElementById("adminPin").value;
-  const roles = { "1234": "owner", "2345": "admin", "3456": "courier" };
+  const roles = { "1234": "owner", [adminPin]: "admin", "3456": "courier" };
   activeRole = roles[pin];
   if (!activeRole) {
     showToast("PIN kod noto'g'ri");
@@ -343,6 +435,7 @@ document.getElementById("adminLoginButton").addEventListener("click", () => {
   document.querySelector(".team-section").hidden = activeRole === "courier";
   document.querySelector(".product-form").hidden = activeRole === "courier";
   document.querySelector(".admin-products").hidden = activeRole === "courier";
+  document.getElementById("ownerSettings").hidden = activeRole !== "owner";
   const roleLabel = activeRole === "owner" ? "Ega" : activeRole === "admin" ? "Admin" : "Kuryer";
   document.querySelector(".admin-header small").textContent = `Weyoo · ${roleLabel}`;
   renderAdminProducts();
@@ -438,6 +531,31 @@ function renderAdminProducts() {
   `).join("");
 }
 
+document.getElementById("deliveryFeeInput").value = deliveryFee;
+document.getElementById("discountInput").value = discountPercent;
+document.getElementById("bankCardInput").value = cardDetails.number || "";
+document.getElementById("cardOwnerInput").value = cardDetails.owner || "@meboburr";
+
+document.getElementById("saveOwnerSettings").addEventListener("click", () => {
+  deliveryFee = Number(document.getElementById("deliveryFeeInput").value || 0);
+  discountPercent = Math.min(100, Math.max(0, Number(document.getElementById("discountInput").value || 0)));
+  const newAdminPin = document.getElementById("adminPinInput").value.trim();
+  if (newAdminPin) {
+    adminPin = newAdminPin;
+    localStorage.setItem("weyooAdminPin", adminPin);
+  }
+  cardDetails = {
+    number: document.getElementById("bankCardInput").value.trim(),
+    owner: document.getElementById("cardOwnerInput").value.trim() || "@meboburr"
+  };
+  localStorage.setItem("weyooDeliveryFee", String(deliveryFee));
+  localStorage.setItem("weyooDiscount", String(discountPercent));
+  localStorage.setItem("weyooCard", JSON.stringify(cardDetails));
+  syncPaymentOptions();
+  updateCart();
+  showToast("Ega sozlamalari saqlandi");
+});
+
 document.getElementById("productForm").addEventListener("submit", async event => {
   event.preventDefault();
   const fileInput = document.getElementById("newProductImage");
@@ -516,6 +634,9 @@ if (tg) {
 populateReadyTimes();
 syncDeliveryOptions();
 syncPaymentOptions();
+document.getElementById("addressLabel").textContent = "Sirdaryo, Xovos";
+document.getElementById("deliveryAddress").value = "Sirdaryo, Xovos";
+document.getElementById("locationStatus").textContent = "Sirdaryo, Xovos tumani";
 renderCategories();
 renderProducts();
 updateCart();

@@ -27,6 +27,10 @@
   </header>
 
   <main>
+    <div class="search-wrap">
+      <span aria-hidden="true">⌕</span>
+      <input id="searchInput" type="search" placeholder="Mahsulotni qidirish" autocomplete="off">
+    </div>
     <section class="hero">
       <div class="hero-copy">
         <p>Issiq &amp; mazali</p>
@@ -89,6 +93,8 @@
       <label class="checkout-field" id="addressField">
         <span>Yetkazib berish manzili</span>
         <input id="deliveryAddress" type="text" placeholder="Manzilni kiriting">
+        <button type="button" class="location-button" id="getLocation">📍 Lokatsiyani yuborish</button>
+        <small id="locationStatus">Sirdaryo, Xovos tumani</small>
       </label>
       <label class="checkout-field">
         <span>Tayyor bo'lish vaqti</span>
@@ -99,7 +105,21 @@
       <div class="payment-options">
         <span>To'lov usuli</span>
         <button type="button" class="payment-option active" data-payment="telegram">Telegram orqali to'lash</button>
+        <button type="button" class="payment-option" data-payment="card">Kartaga tashash</button>
         <button type="button" class="payment-option" data-payment="cash">Naqd / qabul qilishda</button>
+      </div>
+      <div class="card-payment" id="cardPayment" hidden>
+        <strong id="cardBank">Karta ma'lumotlari</strong>
+        <span id="cardNumber">Ega karta raqamini qo'shmadi</span>
+        <button type="button" id="copyCard">Nusxa olish</button>
+      </div>
+      <div class="checkout-row">
+        <span>Yetkazib berish</span>
+        <strong id="deliveryPriceLabel">0 so'm</strong>
+      </div>
+      <div class="checkout-row discount-row" id="discountRow" hidden>
+        <span>Chegirma</span>
+        <strong id="discountLabel">0 so'm</strong>
       </div>
       <div class="checkout-row">
         <span>Jami</span>
@@ -122,6 +142,8 @@
       <span>Telefon raqam</span>
       <input id="customerPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67">
     </label>
+    <button type="button" class="location-button" id="authLocation">📍 Lokatsiyani olish</button>
+    <small id="authLocationStatus">Sirdaryo, Xovos tumani</small>
     <button type="button" class="order-button" id="saveCustomer">Ro'yxatdan o'tish</button>
   </section>
 
@@ -148,6 +170,30 @@
           <option value="on">Faollashtirish</option>
         </select>
       </label>
+      <section class="settings-section" id="ownerSettings">
+        <h3>Ega sozlamalari</h3>
+        <label class="checkout-field">
+          <span>Yetkazib berish narxi</span>
+          <input id="deliveryFeeInput" type="number" min="0" step="1000" value="0">
+        </label>
+        <label class="checkout-field">
+          <span>Chegirma foizi</span>
+          <input id="discountInput" type="number" min="0" max="100" value="0">
+        </label>
+        <label class="checkout-field">
+          <span>Admin PIN kodi</span>
+          <input id="adminPinInput" type="password" inputmode="numeric" placeholder="Yangi PIN">
+        </label>
+        <label class="checkout-field">
+          <span>Qabul karta raqami</span>
+          <input id="bankCardInput" type="text" inputmode="numeric" placeholder="8600 0000 0000 0000">
+        </label>
+        <label class="checkout-field">
+          <span>Karta egasi</span>
+          <input id="cardOwnerInput" type="text" placeholder="@meboburr yoki ism">
+        </label>
+        <button type="button" class="order-button" id="saveOwnerSettings">Saqlash</button>
+      </section>
       <section class="team-section">
         <h3>Jamoa va buyurtmalar</h3>
         <div class="owner-card">

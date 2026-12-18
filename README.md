@@ -17,3 +17,5 @@ The Mini App is delivered by a Telegram bot backend through `sendData`, while re
 - Owner: PIN `1234`, username `@meboburr`
 - Admin: PIN `2345`
 - Courier: PIN `3456`
+
+Owner settings include delivery fee, discount percentage, card number/card owner and the admin PIN.
